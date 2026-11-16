@@ -34,13 +34,7 @@ export function extractLoanProfit(l: { amount: number; purpose?: string | null }
     const match = l.purpose.match(/Profit charge:\s*(\d+)/i) || l.purpose.match(/fee:\s*(\d+)/i);
     if (match) return Number(match[1]);
   }
-  const total = Number(l.amount);
-  if (total <= 5000) return 0;
-  if (total <= 14000 + 1500) return 1500;
-  if (total <= 22000 + 3000) return 3000;
-  if (total <= 35000 + 4000) return 4000;
-  if (total <= 50000 + 5000) return 5000;
-  return 6500;
+  return calculateProfitCharge(Number(l.amount));
 }
 
 async function nameOf(id: string) {
@@ -93,14 +87,15 @@ money.post('/loans', h(async (req, res) => {
   const profitCharge = calculateProfitCharge(b.amount);
   const totalRepay = b.amount + profitCharge;
   const purposeText = b.purpose
-    ? `${b.purpose} (Principal: ${b.amount}, Profit charge: ${profitCharge})`
-    : `Principal: ${b.amount}, Profit charge: ${profitCharge}`;
+    ? `${b.purpose} (Profit charge: ${profitCharge})`
+    : `Profit charge: ${profitCharge}`;
 
   // Create loan with 'pending' status awaiting partner approval
+  // Note: amount is the actual principal loan taken from vault (NOT loan + profit charge)
   const { data, error } = await admin.from('loans').insert({
     vault_id: req.vaultId!,
     borrower_id: req.userId,
-    amount: totalRepay,
+    amount: b.amount,
     purpose: purposeText,
     status: 'pending',
   }).select().single();
@@ -143,7 +138,8 @@ money.get('/loans', h(async (req, res) => {
       ...l,
       requester_name: profileMap.get(l.borrower_id) || 'Partner',
       profit_charge: profitCharge,
-      principal: Math.max(0, Number(l.amount) - profitCharge),
+      principal: Number(l.amount),
+      total_repayment: Number(l.amount) + profitCharge,
     };
   });
 

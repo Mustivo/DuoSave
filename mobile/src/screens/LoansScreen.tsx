@@ -361,7 +361,7 @@ export default function LoansScreen() {
                   <T weight="800" size={17} color={c.accent}>{money(Number(l.amount), cur)}</T>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
-                  <T size={12} muted>Principal: <T weight="700" color={c.text}>{money(l.principal ?? (Number(l.amount) - calculateProfitCharge(Number(l.amount))), cur)}</T></T>
+                  <T size={12} muted>Principal: <T weight="700" color={c.text}>{money(l.principal ?? Number(l.amount), cur)}</T></T>
                   <T size={12} color={c.warn} weight="700">Profit Charge: +{money(l.profit_charge ?? calculateProfitCharge(Number(l.amount)), cur)}</T>
                 </View>
                 {l.purpose && <T size={13} muted>{l.purpose}</T>}
@@ -410,7 +410,7 @@ export default function LoansScreen() {
               <View style={{ flex: 1, gap: 2 }}>
                 <T weight="700" size={15}>{money(Number(l.amount), cur)}</T>
                 <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                  <T size={11} muted>Principal: {money(l.principal ?? (Number(l.amount) - calculateProfitCharge(Number(l.amount))), cur)}</T>
+                  <T size={11} muted>Principal: {money(l.principal ?? Number(l.amount), cur)}</T>
                   <T size={11} color={c.warn} weight="700">Profit: +{money(l.profit_charge ?? calculateProfitCharge(Number(l.amount)), cur)}</T>
                 </View>
                 {l.purpose && <T size={12} muted>{l.purpose}</T>}
@@ -550,7 +550,7 @@ export default function LoansScreen() {
               </View>
             </View>
             <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', marginTop: 4 }}>
-              <T size={12} muted>Principal: <T weight="700" color={c.text}>{money(l.principal ?? (Number(l.amount) - calculateProfitCharge(Number(l.amount))), cur)}</T></T>
+              <T size={12} muted>Loan Taken: <T weight="700" color={c.text}>{money(l.principal ?? Number(l.amount), cur)}</T></T>
               <T size={12} color={c.warn} weight="700">Profit Charge: +{money(l.profit_charge ?? calculateProfitCharge(Number(l.amount)), cur)}</T>
             </View>
             {l.purpose && <T size={13} muted>{l.purpose}</T>}
@@ -599,7 +599,7 @@ export default function LoansScreen() {
                     </View>
                   </View>
                   <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', marginTop: 2 }}>
-                    <T size={12} muted>Principal: <T weight="700" color={c.text}>{money(l.principal ?? (Number(l.amount) - calculateProfitCharge(Number(l.amount))), cur)}</T></T>
+                    <T size={12} muted>Loan Taken: <T weight="700" color={c.text}>{money(l.principal ?? Number(l.amount), cur)}</T></T>
                     <T size={12} color={c.accent} weight="700">Earned Profit: +{money(l.profit_charge ?? calculateProfitCharge(Number(l.amount)), cur)}</T>
                   </View>
                   {l.purpose && <T size={12} muted>{l.purpose}</T>}
