@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
-const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'https://backend-wheat-six-65.vercel.app/api';
+const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'https://duo-save.vercel.app/api';
 let token: string | null = null;
 let refreshToken: string | null = null;
 
