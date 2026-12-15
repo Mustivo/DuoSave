@@ -37,6 +37,11 @@ export function extractLoanProfit(l: { amount: number; purpose?: string | null }
   return calculateProfitCharge(Number(l.amount));
 }
 
+function extractLoanPrincipal(l: { amount: number; purpose?: string | null }): number {
+  const match = l.purpose?.match(/Principal amount:\s*(\d+(?:\.\d+)?)/i);
+  return match ? Number(match[1]) : Number(l.amount);
+}
+
 async function nameOf(id: string) {
   const { data } = await admin.from('profiles').select('name').eq('id', id).single();
   return data?.name ?? 'Your partner';
@@ -79,23 +84,23 @@ money.post('/loans', h(async (req, res) => {
   // Check available vault balance before creating request
   const { data: bal } = await admin.from('vault_balances').select('available').eq('vault_id', req.vaultId!).single();
   const available = Number(bal?.available ?? 0);
-  if (b.amount > available) {
-    throw new HttpError(400, `The requested loan (${b.amount}) exceeds currently available vault savings (${available}).`);
-  }
-
   // Calculate official rule profit charge
   const profitCharge = calculateProfitCharge(b.amount);
   const totalRepay = b.amount + profitCharge;
   const purposeText = b.purpose
-    ? `${b.purpose} (Profit charge: ${profitCharge})`
-    : `Profit charge: ${profitCharge}`;
+    ? `${b.purpose} (Principal amount: ${b.amount}; Profit charge: ${profitCharge})`
+    : `Principal amount: ${b.amount}; Profit charge: ${profitCharge}`;
+
+  if (totalRepay > available) {
+    throw new HttpError(400, `The total loan including its charge (${totalRepay}) exceeds currently available vault savings (${available}).`);
+  }
 
   // Create loan with 'pending' status awaiting partner approval
-  // Note: amount is the actual principal loan taken from vault (NOT loan + profit charge)
+  // Store the principal and charge together so the full amount must be repaid.
   const { data, error } = await admin.from('loans').insert({
     vault_id: req.vaultId!,
     borrower_id: req.userId,
-    amount: b.amount,
+    amount: totalRepay,
     purpose: purposeText,
     status: 'pending',
   }).select().single();
@@ -112,8 +117,8 @@ money.post('/loans', h(async (req, res) => {
     req.vaultId!,
     req.userId,
     'loan',
-    `Loan Request: ${requesterName} requested a loan of ${b.amount}${profitCharge > 0 ? ` (+${profitCharge} fee)` : ''}. Waiting for partner approval.`,
-    b.amount,
+    `Loan Request: ${requesterName} requested a loan of ${b.amount}${profitCharge > 0 ? ` plus ${profitCharge} charge` : ''} (${totalRepay} total to repay). Waiting for partner approval.`,
+    totalRepay,
   );
 
   res.json({
@@ -134,12 +139,13 @@ money.get('/loans', h(async (req, res) => {
 
   const enriched = (loans ?? []).map((l) => {
     const profitCharge = extractLoanProfit(l);
+    const principal = extractLoanPrincipal(l);
     return {
       ...l,
       requester_name: profileMap.get(l.borrower_id) || 'Partner',
       profit_charge: profitCharge,
-      principal: Number(l.amount),
-      total_repayment: Number(l.amount) + profitCharge,
+      principal,
+      total_repayment: Number(l.amount),
     };
   });
 
@@ -264,8 +270,9 @@ money.post('/loans/:id/cancel', h(async (req, res) => {
 
 money.post('/loans/:id/repay', h(async (req, res) => {
   const b = z.object({ amount }).parse(req.body);
-  const { data: l } = await admin.from('loans').select('status').eq('id', req.params.id).maybeSingle();
+  const { data: l } = await admin.from('loans').select('status,amount,repaid,vault_id').eq('id', req.params.id).maybeSingle();
   if (!l) throw new HttpError(404, 'Loan not found');
+  if (l.vault_id !== req.vaultId) throw new HttpError(404, 'Loan not found');
   if (l.status !== 'active') throw new HttpError(400, 'Only active loans can be repaid');
 
   const { data, error } = await admin.rpc('repay_loan', {
@@ -273,7 +280,7 @@ money.post('/loans/:id/repay', h(async (req, res) => {
   });
   if (error) throw new HttpError(400, error.message);
   await logAndAlertPartner(req.vaultId!, req.userId, 'repayment',
-    `${await nameOf(req.userId)} repaid ${b.amount} of a loan`, b.amount);
+    `${await nameOf(req.userId)} repaid ${b.amount} of a loan (${Number(l.amount) - Number(l.repaid) - b.amount} remaining)`, b.amount);
   res.json(data);
 }));
 
